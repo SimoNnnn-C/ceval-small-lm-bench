@@ -23,3 +23,7 @@ rt_test_*/
 
 # ---- åŸå§‹ parquetï¼ˆå¯ç”± fetch_data.py ä¸€é”®é‡å»ºï¼‰ ----
 data/raw/
+
+# ---- ÖØ¸´½âÑ¹µÄ MinGit ¸±±¾£¨ÒÑÉ¾³ı/ÎğÈë¿â£© ----
+.tools/
+data_audit.json

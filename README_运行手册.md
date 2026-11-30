@@ -32,6 +32,7 @@ ceval/
 │   ├── fetch_data.py    # 下载并规范化 C-Eval
 │   ├── install_env.py   # wheel 解压式装 transformers（无需 pip）
 │   ├── fetch_model.py   # 下载 Qwen2.5-0.5B-Instruct（断点续传）
+│   ├── get_mingit.py    # 便携版 Git 安装器（winget 本机不可用）
 │   ├── selftest_pipeline.py  # 无模型全链路自检
 │   └── probe_*.py       # 体检用探测脚本
 ├── pylib/               # 依赖安装目标（sys.path 自动加入）
@@ -58,6 +59,40 @@ python -m tools.selftest_pipeline
 ```
 
 ③ 全绿（“全部通过 ✅”）说明 数据→子集→提示→生成→解析→日志→指标 整条链路没问题，可以真跑。
+
+### 2.1 模型放哪：C 盘还是 G 盘
+
+默认下到 `ceval/models/`（约 1.0 GB）。想省 C 盘空间也可以放 G 盘——**推理时从 G 盘读没问题**（沙箱只限制写，读是全盘可读的），但：
+
+- DSH 沙箱**不能往 G 盘写**，所以下载必须先生成在 `ceval/models/`，再由你手动把整个文件夹剪切到 `G:\ceval-models\`（或另外给一次完全访问授权，我直接下到 G 盘）；
+- 之后跑实验时用 `--model` 指过去即可，其余命令不变：
+
+```powershell
+python -m src.runner --exp E00 --engine hf --model G:\ceval-models\Qwen2.5-0.5B-Instruct
+```
+
+- 模型 2GB 左右的话，**首次加载**会把权重读进内存/显存，之后与盘无关；所以 G 盘（机械/固态）只影响启动那几十秒。
+
+### 2.2 Git（作业硬要求：每项改进一个 commit）
+
+本机 `winget` 坏了（`AppInstaller`，rc=-1978335233），已改用**便携版 MinGit 2.56.1** 装在：
+
+```
+C:\Users\CHP\Documents\deepseek-harness\default-workspace\tools\mingit\cmd\git.exe
+```
+
+- 仓库已初始化：`ceval/.git`，3 个提交（数据+文档 / src / tools）。
+- 想让 `git` 命令全局可用：双击 `tools\mingit\把Git加入PATH.cmd`（沙箱内改注册表被拒，需你在资源管理器里双击，只需一次）。
+- 提交约定（每个实验/每项改进一次）：
+
+```powershell
+$git = 'C:\Users\CHP\Documents\deepseek-harness\default-workspace\tools\mingit\cmd\git.exe'
+& $git add -A
+& $git commit -m "exp: E03 中性自检 200 题（Qwen2.5-0.5B，sha1b58102）"
+& $git log --oneline        # 汇报时贴这段，证明改进与 commit 一一对应
+```
+
+- 模型（1 GB）、`pylib/`、`results/logs/`、`data/raw/` 已写进 `.gitignore`，不会污染仓库。
 
 ## 3. 正式跑（C 方向只有两个核心实验）
 
@@ -108,7 +143,7 @@ invalid 按成因分 6 类（无标签 / 多次 / 不在末行 / 非法字母 / 
 
 1. **不要用 `pip` / `python -m venv`**：本机沙箱下 `mkdtemp`/`os.mkdir(0o700)` 目录不可写，pip 与 ensurepip 必失败。统一用 `tools/install_env.py`。
 2. **不要用 `curl` / `Invoke-WebRequest`**：本机 schannel TLS 坏（`SEC_E_NO_CREDENTIALS`），一律用 python/urllib。
-3. **Git 未安装**（作业要求"每项改进一个 Git commit"）：`winget install --scope user Git.Git` 后 `git init` 于 ceval/，每个实验前提交一次。
+3. **Git 已装但不在 PATH**：用便携版 MinGit（`tools\mingit\cmd\git.exe`），或双击 `tools\mingit\把Git加入PATH.cmd` 加进用户 PATH；不要再用 `/usr/bin/bash` 那套（MinGit 精简版不含 bash）。
 4. `ceval/.tmp*`、`ceval/fs_probe/`、`ceval/rt_test_*` 是排查时的残留（0o700 目录删不掉），可忽略，不影响结果。
 5. 数据补题：val 每科只有 18–24 题，`subset_200.jsonl` 有 **9 题**来自 test（数学 2、其余 7 科各 1），报告需写明该规则；子集 sha256 = `1b581021b9af688e…`（见 `data/subset_200_meta.json`）。
 
