@@ -27,3 +27,6 @@ data/raw/
 # ---- 重复解压的 MinGit 副本（已删除/勿入库） ----
 .tools/
 data_audit.json
+
+# ---- HF 缓存（沙箱需要把缓存放在工作区） ----
+.hf_cache/

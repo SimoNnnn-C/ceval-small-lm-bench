@@ -118,6 +118,13 @@ class HFEngine(BaseEngine):
         pylib = str(ROOT / "pylib")
         if (ROOT / "pylib").exists() and pylib not in sys.path:
             sys.path.insert(0, pylib)
+        # 本机 %USERPROFILE%\.cache 不可写（沙箱），把 HF 缓存指到工作区，否则 import 就报 cache 错误
+        hf_home = ROOT / ".hf_cache"
+        hf_home.mkdir(exist_ok=True)
+        os.environ.setdefault("HF_HOME", str(hf_home))
+        os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
+        os.environ.setdefault("HF_HUB_OFFLINE", "1")  # 只用本地权重，避免联网校验
+        os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
 
         import torch
         from transformers import AutoModelForCausalLM, AutoTokenizer
@@ -338,6 +345,8 @@ def main() -> None:
     args = ap.parse_args()
 
     out = Path(args.out) if args.out else LOG_DIR / f"{args.exp}_{args.engine}.jsonl"
+    if args.engine == "hf" and not (Path(args.model) / "config.json").exists():
+        ap.error(f"模型目录不可用（缺 config.json）：{args.model}\n先跑 `python -m tools.fetch_model`，或用 --model 指定路径（例如 G:\\ceval-models\\Qwen2.5-0.5B-Instruct）")
     if args.engine == "mock":
         engine: BaseEngine = MockEngine()
     else:
