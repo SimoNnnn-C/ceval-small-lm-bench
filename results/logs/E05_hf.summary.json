@@ -1,0 +1,122 @@
+{
+  "log": "results\\logs\\E05_hf.jsonl",
+  "exp": "E05",
+  "engine": "hf",
+  "model": "Qwen2.5-0.5B-Instruct",
+  "n": 200,
+  "correct": 6,
+  "accuracy": 0.03,
+  "accuracy_ci95": [
+    0.013820125830748327,
+    0.06389511973247333
+  ],
+  "accuracy_valid_only": 0.15789473684210525,
+  "invalid_rate": 0.81,
+  "format_rate": 0.19,
+  "truncated_rate": 0.03,
+  "total_s": 95.484,
+  "avg_s": 0.47741999999999996,
+  "n_calls": 200,
+  "status_counts": {
+    "invalid_not_last": 17,
+    "ok": 38,
+    "invalid_no_final": 145
+  },
+  "by_subject": {
+    "high_school_mathematics": {
+      "n": 20,
+      "correct": 0,
+      "invalid": 14
+    },
+    "high_school_physics": {
+      "n": 20,
+      "correct": 1,
+      "invalid": 17
+    },
+    "high_school_chemistry": {
+      "n": 20,
+      "correct": 1,
+      "invalid": 16
+    },
+    "high_school_biology": {
+      "n": 20,
+      "correct": 2,
+      "invalid": 14
+    },
+    "high_school_chinese": {
+      "n": 20,
+      "correct": 0,
+      "invalid": 10
+    },
+    "high_school_history": {
+      "n": 20,
+      "correct": 1,
+      "invalid": 18
+    },
+    "high_school_geography": {
+      "n": 20,
+      "correct": 0,
+      "invalid": 19
+    },
+    "high_school_politics": {
+      "n": 20,
+      "correct": 1,
+      "invalid": 19
+    },
+    "college_physics": {
+      "n": 20,
+      "correct": 0,
+      "invalid": 19
+    },
+    "college_chemistry": {
+      "n": 20,
+      "correct": 0,
+      "invalid": 16
+    }
+  },
+  "latency_s": {
+    "mean": 0.47741999999999996,
+    "p50": 0.068,
+    "p90": 0.547,
+    "max": 7.345
+  },
+  "new_tokens_mean": 16.9,
+  "peak_rss_mb": 2319.3,
+  "lenient": {
+    "accuracy": 0.24,
+    "accuracy_ci95": [
+      0.1860652685202468,
+      0.3037346545572801
+    ],
+    "format_rate": 0.945,
+    "methods": {
+      "last_letter": 35,
+      "strict": 38,
+      "bare": 115,
+      "none": 11,
+      "angle": 1
+    }
+  },
+  "truncated_calls": 6,
+  "wall_s": 96.1,
+  "commit": "b879e30d5f2cb4459a80794e20e4909035b5fd09",
+  "git_dirty": true,
+  "model_sha256": "fdf756fa7fcbe7404d5c60e26bff1a0c8b8aa1f72ced49e7dd0210fe288fb7fe",
+  "config": {
+    "exp": "E05",
+    "desc": "单采样（归因：只看采样随机性）",
+    "prompt_version": "p2-20261130",
+    "rounds": 1,
+    "samples": 1,
+    "do_sample": true,
+    "temperature": 0.7,
+    "top_p": 0.9,
+    "fewshot": 0,
+    "max_new_tokens": 256,
+    "seed": 20261109,
+    "device": "cuda",
+    "dtype": "auto",
+    "engine": "hf"
+  },
+  "finished_at": "2026-11-30T19:09:18"
+}
