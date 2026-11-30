@@ -145,6 +145,12 @@ class HFEngine(BaseEngine):
         self.lm = AutoModelForCausalLM.from_pretrained(model_path, torch_dtype=torch_dtype)
         self.lm.to(device)
         self.lm.eval()
+        # 模型的 generation_config.json 自带 temperature/top_p/top_k；greedy 模式下会一直刷警告，这里清掉
+        gc = self.lm.generation_config
+        gc.do_sample = False
+        gc.temperature = None
+        gc.top_p = None
+        gc.top_k = None
         self.load_s = time.time() - t0
 
     def generate(self, messages: list[dict], tag: str, sampling: dict) -> dict:
