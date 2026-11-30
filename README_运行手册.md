@@ -186,3 +186,31 @@ python -m src.runner --exp E00 --engine hf --model G:\ceval-models\Qwen2.5-0.5B-
 python -m tools.make_results; python -m tools.make_sensitivity; python -m tools.make_error_cases
 python -m tools.make_record_table --out results/实验记录表.md
 ```
+
+## 10. Git 身份与分支约定
+
+本仓库使用两个提交身份，按方向分工：
+
+| 身份 | `user.name` | `user.email` | 负责方向 |
+|---|---|---|---|
+| yhl | `yhl` | `suat26060273@stu.suat-sz.edu.cn` | A（提示协议/格式强化）、B（少样本 k=1/2） |
+| chp | `chp` | `chenhuipeng18@gmail.com` | C（双轮自检）、D（三采样投票）、记录层与集成 |
+
+分支结构：
+
+| 分支 | 内容 | 提交身份 |
+|---|---|---|
+| `main` | 全量集成：环境与数据、基础设施、全部 7 配置结果与汇总文档 | chp（历史早期提交为 `ceval-team`） |
+| `ab-prompt-fewshot` | A/B 方向代码（`src/prompts.py`、探针脚本）、E01/E02/E06 逐题日志、`directions/AB_说明.md` | yhl |
+| `cd-selfcheck-sampling` | C/D 方向运行器与指标、宽松提取敏感性分析、E00/E03/E04/E05 日志、指标表/记录表/错误案例 | chp |
+
+提交身份的使用方式（仓库本地已配置别名，等价于带 `-c` 参数的普通 `git commit`）：
+
+```powershell
+git c-yhl commit -m "feat(A,B): ..."   # 以 yhl 身份提交（A/B 方向）
+git c-chp commit -m "feat(C,D): ..."   # 以 chp 身份提交（C/D 方向）
+```
+
+- 备份标签：`backup-pre-split-20261130`（拆分前的 main，仅本地，未推送）。
+- 如需恢复旧集成历史：`git reset --hard backup-pre-split-20261130`。
+
