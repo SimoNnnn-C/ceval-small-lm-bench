@@ -156,9 +156,33 @@ invalid 按成因分 6 类（无标签 / 多次 / 不在末行 / 非法字母 / 
 4. `ceval/.tmp*`、`ceval/fs_probe/`、`ceval/rt_test_*` 是排查时的残留（0o700 目录删不掉），可忽略，不影响结果。
 5. 数据补题：val 每科只有 18–24 题，`subset_200.jsonl` 有 **9 题**来自 test（数学 2、其余 7 科各 1），报告需写明该规则；子集 sha256 = `1b581021b9af688e…`（见 `data/subset_200_meta.json`）。
 
-## 8. 交付物清单（C 方向）
+## 8. 首轮正式结果（2026-11-30，Qwen2.5-0.5B-Instruct，全体 200 题）
 
-- `results/logs/E00_hf.jsonl`、`E03_hf.jsonl`（逐题日志）
-- `results/tables/*.md`（准确率 + 95% CI + 分学科 + invalid 分布 + 自检改对/改错统计）
-- 错误案例：从日志里筛 `invalid_*` 与"自检改错"样本，各取 ≥5 例写进报告
-- 复现说明：README 第 2–3 节 + 子集 sha256 + 模型版本 + 单题耗时 t
+| 配置 | 说明 | 准确率（严格协议） | 格式有效率 | 宽松准确率 | 平均单题 | 调用次数 |
+|---|---|---|---|---|---|---|
+| E00 | 零示例基线 | 5.0% | 30.5% | 27.0% | 0.23 s | 200 |
+| E01 | 格式强化提示 | 0.0% | 1.5% | 27.5% | 0.58 s | 200 |
+| E02 | 少样本 k=2 | **13.0%** | 42.5% | 33.0% | 0.99 s | 200 |
+| E03 | 自检取第二轮 | 4.5% | 16.0% | 28.0% | 6.43 s | 400 |
+| E04 | 三采样投票 | 9.0% | 41.0% | 25.5% | 1.47 s | 600 |
+| E05 | 单采样归因 | 3.0% | 19.0% | 24.0% | 0.48 s | 200 |
+| E06 | 单示例 k=1 | 2.5% | 8.0% | 32.5% | 0.19 s | 200 |
+
+- 配对检验（McNemar）：E00→E02 显著变好（p=0.009）；E00→E01 显著变差（p=0.002）；E00→E03 无差异；E00→E04 趋势未显著（p=0.096）。
+- **主瓶颈是格式遵循，不是推理**：严格协议分与宽松提取分差 16–30 个百分点（完整分析见 `results/结果分析.md`）。
+- 这些数字是 0.5B 的"能力下限"证据，**不能外推为方法好坏**；主实验建议换 1.5B 复验。
+
+## 9. 交付物与一键重跑
+
+- 逐题日志：`results/logs/E0*_hf.jsonl` + 同名 `.summary.json`（含 commit、模型 sha256、调用数、总耗时）
+- 汇总：`results/指标表.md`、`results/敏感性分析_宽松提取.md`、`results/实验记录表.md`（作业 L129 的 13 字段）、`results/错误案例*.md`
+- 分析文档：`results/结果分析.md`（8 节：目的/设置/主结果/显著性/消融/格式与截断/错误案例/结论）
+
+```powershell
+python -m tools.install_env                      # 依赖（pylib/，不用 pip）
+python -m tools.fetch_model_fast --workers 12 --src modelscope --dest G:\ceval-models\Qwen2.5-0.5B-Instruct
+python -m src.runner --exp E00 --engine hf --model G:\ceval-models\Qwen2.5-0.5B-Instruct --limit 10   # 试跑校准
+python -m src.runner --exp E00 --engine hf --model G:\ceval-models\Qwen2.5-0.5B-Instruct            # 正式 200 题
+python -m tools.make_results; python -m tools.make_sensitivity; python -m tools.make_error_cases
+python -m tools.make_record_table --out results/实验记录表.md
+```

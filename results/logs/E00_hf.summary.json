@@ -1,0 +1,121 @@
+{
+  "log": "results\\logs\\E00_hf.jsonl",
+  "exp": "E00",
+  "engine": "hf",
+  "model": "Qwen2.5-0.5B-Instruct",
+  "n": 200,
+  "correct": 10,
+  "accuracy": 0.05,
+  "accuracy_ci95": [
+    0.027382349028644986,
+    0.08957905629784384
+  ],
+  "accuracy_valid_only": 0.16393442622950818,
+  "invalid_rate": 0.6950000000000001,
+  "format_rate": 0.305,
+  "truncated_rate": 0.005,
+  "total_s": 45.547,
+  "avg_s": 0.227735,
+  "n_calls": 200,
+  "status_counts": {
+    "invalid_no_final": 126,
+    "ok": 61,
+    "invalid_not_last": 13
+  },
+  "by_subject": {
+    "high_school_mathematics": {
+      "n": 20,
+      "correct": 3,
+      "invalid": 7
+    },
+    "high_school_physics": {
+      "n": 20,
+      "correct": 1,
+      "invalid": 15
+    },
+    "high_school_chemistry": {
+      "n": 20,
+      "correct": 0,
+      "invalid": 16
+    },
+    "high_school_biology": {
+      "n": 20,
+      "correct": 2,
+      "invalid": 13
+    },
+    "high_school_chinese": {
+      "n": 20,
+      "correct": 0,
+      "invalid": 10
+    },
+    "high_school_history": {
+      "n": 20,
+      "correct": 0,
+      "invalid": 20
+    },
+    "high_school_geography": {
+      "n": 20,
+      "correct": 2,
+      "invalid": 12
+    },
+    "high_school_politics": {
+      "n": 20,
+      "correct": 2,
+      "invalid": 18
+    },
+    "college_physics": {
+      "n": 20,
+      "correct": 0,
+      "invalid": 15
+    },
+    "college_chemistry": {
+      "n": 20,
+      "correct": 0,
+      "invalid": 13
+    }
+  },
+  "latency_s": {
+    "mean": 0.227735,
+    "p50": 0.06,
+    "p90": 0.228,
+    "max": 6.177
+  },
+  "new_tokens_mean": 9.235,
+  "peak_rss_mb": 2211.7,
+  "lenient": {
+    "accuracy": 0.27,
+    "accuracy_ci95": [
+      0.2132335473104056,
+      0.3354356154120221
+    ],
+    "format_rate": 0.96,
+    "methods": {
+      "bare": 117,
+      "strict": 61,
+      "last_letter": 14,
+      "none": 8
+    }
+  },
+  "truncated_calls": 1,
+  "wall_s": 45.9,
+  "commit": "b879e30d5f2cb4459a80794e20e4909035b5fd09",
+  "git_dirty": true,
+  "model_sha256": "fdf756fa7fcbe7404d5c60e26bff1a0c8b8aa1f72ced49e7dd0210fe288fb7fe",
+  "config": {
+    "exp": "E00",
+    "desc": "基线：零示例 + 贪婪解码",
+    "prompt_version": "p2-20261130",
+    "rounds": 1,
+    "samples": 1,
+    "do_sample": false,
+    "temperature": 1.0,
+    "top_p": 1.0,
+    "fewshot": 0,
+    "max_new_tokens": 256,
+    "seed": 20261109,
+    "device": "cuda",
+    "dtype": "auto",
+    "engine": "hf"
+  },
+  "finished_at": "2026-11-30T18:35:05"
+}

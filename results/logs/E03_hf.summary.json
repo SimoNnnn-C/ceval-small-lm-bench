@@ -1,0 +1,127 @@
+{
+  "log": "results\\logs\\E03_hf.jsonl",
+  "exp": "E03",
+  "engine": "hf",
+  "model": "Qwen2.5-0.5B-Instruct",
+  "n": 200,
+  "correct": 9,
+  "accuracy": 0.045,
+  "accuracy_ci95": [
+    0.023852271724704166,
+    0.08329759366096785
+  ],
+  "accuracy_valid_only": 0.28125,
+  "invalid_rate": 0.84,
+  "format_rate": 0.16,
+  "truncated_rate": 0.13,
+  "total_s": 1286.007,
+  "avg_s": 6.430035,
+  "n_calls": 400,
+  "status_counts": {
+    "invalid_no_final": 155,
+    "invalid_not_last": 13,
+    "ok": 32
+  },
+  "by_subject": {
+    "high_school_mathematics": {
+      "n": 20,
+      "correct": 0,
+      "invalid": 20
+    },
+    "high_school_physics": {
+      "n": 20,
+      "correct": 1,
+      "invalid": 17
+    },
+    "high_school_chemistry": {
+      "n": 20,
+      "correct": 1,
+      "invalid": 18
+    },
+    "high_school_biology": {
+      "n": 20,
+      "correct": 1,
+      "invalid": 13
+    },
+    "high_school_chinese": {
+      "n": 20,
+      "correct": 1,
+      "invalid": 17
+    },
+    "high_school_history": {
+      "n": 20,
+      "correct": 2,
+      "invalid": 15
+    },
+    "high_school_geography": {
+      "n": 20,
+      "correct": 1,
+      "invalid": 15
+    },
+    "high_school_politics": {
+      "n": 20,
+      "correct": 1,
+      "invalid": 18
+    },
+    "college_physics": {
+      "n": 20,
+      "correct": 1,
+      "invalid": 19
+    },
+    "college_chemistry": {
+      "n": 20,
+      "correct": 0,
+      "invalid": 16
+    }
+  },
+  "latency_s": {
+    "mean": 6.430035,
+    "p50": 2.681,
+    "p90": 19.552,
+    "max": 39.859
+  },
+  "new_tokens_mean": 100.06,
+  "peak_rss_mb": 1942.0,
+  "selfcheck": {
+    "r1_accuracy": 0.05,
+    "corrected": 9,
+    "harmed": 10,
+    "unchanged": 181
+  },
+  "lenient": {
+    "accuracy": 0.28,
+    "accuracy_ci95": [
+      0.22236792842635128,
+      0.34592431417771
+    ],
+    "format_rate": 0.865,
+    "methods": {
+      "last_letter": 91,
+      "none": 27,
+      "bare": 50,
+      "strict": 32
+    }
+  },
+  "truncated_calls": 26,
+  "wall_s": 1287.1,
+  "commit": "b879e30d5f2cb4459a80794e20e4909035b5fd09",
+  "git_dirty": true,
+  "model_sha256": "fdf756fa7fcbe7404d5c60e26bff1a0c8b8aa1f72ced49e7dd0210fe288fb7fe",
+  "config": {
+    "exp": "E03",
+    "desc": "中性自检取第二轮",
+    "prompt_version": "p2-20261130",
+    "rounds": 2,
+    "samples": 1,
+    "do_sample": false,
+    "temperature": 1.0,
+    "top_p": 1.0,
+    "fewshot": 0,
+    "max_new_tokens": 256,
+    "seed": 20261109,
+    "device": "cuda",
+    "dtype": "auto",
+    "engine": "hf"
+  },
+  "finished_at": "2026-11-30T19:02:23"
+}
