@@ -63,6 +63,12 @@ def aggregate(path: str | Path) -> dict:
         "accuracy_ci95": [ci_lo, ci_hi],
         "accuracy_valid_only": (sum(1 for r in valid if r.get("correct")) / len(valid)) if valid else None,
         "invalid_rate": 1 - len(valid) / n,
+        # 作业 L58：答案格式有效率；L59：截断率单独报告（截断的回答仍照常计分）
+        "format_rate": len(valid) / n,
+        "truncated_rate": sum(1 for r in rows if r.get("truncated")) / n,
+        "total_s": sum(lat),
+        "avg_s": sum(lat) / n,
+        "n_calls": sum(int(r.get("n_calls") or 1) for r in rows),
         "status_counts": status_counts,
         "by_subject": by_subject,
         "latency_s": {
@@ -103,6 +109,9 @@ def to_markdown(agg: dict) -> str:
         f"- 只看可解析样本 = {agg['accuracy_valid_only']:.1%}" if agg["accuracy_valid_only"] is not None else "",
         f"- invalid 率 = {agg['invalid_rate']:.1%}  "
         + "  ".join(f"{k}={v}" for k, v in sorted(agg["status_counts"].items())),
+        f"- 答案格式有效率 = {agg.get('format_rate', 1 - agg['invalid_rate']):.1%}",
+        f"- 截断率 = {agg.get('truncated_rate', 0.0):.1%}（达到 max_new_tokens={agg.get('config', {}).get('max_new_tokens', '?')} 上限，仍照常计分）",
+        f"- 总耗时 = {agg.get('total_s', 0.0) / 60:.1f} min，单题均值 = {agg.get('avg_s', agg['latency_s']['mean']):.2f}s，生成次数 = {agg.get('n_calls', agg['n'])}",
         f"- 单题时延 mean={agg['latency_s']['mean']:.2f}s p90={agg['latency_s']['p90']:.2f}s 新生成 {agg['new_tokens_mean']:.0f} tok",
         "",
         "| 学科 | n | 准确率 | invalid |",

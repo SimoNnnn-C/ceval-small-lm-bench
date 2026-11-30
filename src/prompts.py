@@ -30,7 +30,7 @@ SUBJECT_ZH = {
     "college_chemistry": "大学化学",
 }
 
-PROMPT_VERSION = "p1-20261130"
+PROMPT_VERSION = "p2-20261130"
 
 FORMAT_RULE = (
     "【答题格式】\n"
@@ -41,7 +41,9 @@ FORMAT_RULE = (
 
 BASE_SYSTEM = "你是一位严谨的考试答题助手。请阅读题目，按格式给出最终答案。"
 
-DIRECT = "请直接作答。" + "\n" + FORMAT_RULE
+DIRECT = (
+    "请直接给出最终答案：不要写解题过程、不要复述题干、不要输出多余解释。" + "\n" + FORMAT_RULE
+)
 ANALYSIS = (
     "请先简要写下你的判断依据或推理（最多 5 行，不要展开长篇计算），"
     "然后按格式给出最终答案。\n" + FORMAT_RULE

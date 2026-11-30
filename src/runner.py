@@ -14,20 +14,21 @@ import argparse
 import hashlib
 import json
 import os
+import subprocess
 import sys
 import time
 from pathlib import Path
 
 from .metrics import aggregate, to_markdown
 from .parser import parse_answer
-from .prompts import build_messages
+from .prompts import PROMPT_VERSION, build_messages
 from .subset import ensure_subset, load_dev, load_jsonl
 
 ROOT = Path(__file__).resolve().parents[1]
 LOG_DIR = ROOT / "results" / "logs"
 DEFAULT_SUBSET = ROOT / "data" / "subset_200.jsonl"
 
-MAX_NEW_TOKENS = 128
+MAX_NEW_TOKENS = 256
 SEED = 20261109
 
 # 每个实验的配方（冻结，改动需升级版本并重跑）
@@ -107,6 +108,8 @@ class MockEngine(BaseEngine):
             "n_prompt_tokens": sum(len(m["content"]) for m in messages) // 2,
             "n_new_tokens": len(text) // 2,
             "latency_s": 0.01 + (int(h[8:12], 16) % 50) / 1000,
+            "truncated": False,
+            "finished_eos": True,
         }
 
 
@@ -135,6 +138,7 @@ class HFEngine(BaseEngine):
         if device == "auto":
             device = "cuda" if torch.cuda.is_available() else "cpu"
         self.device = device
+        self.dtype = dtype
         if dtype == "auto":
             dtype = "float16" if device == "cuda" else "float32"
         torch_dtype = getattr(torch, dtype)
@@ -178,11 +182,18 @@ class HFEngine(BaseEngine):
         latency = time.time() - t0
         new_ids = out[0][enc["input_ids"].shape[1]:]
         text = self.tokenizer.decode(new_ids, skip_special_tokens=True)
+        n_new = int(new_ids.shape[0])
+        max_new = int(gen_kwargs["max_new_tokens"])
+        eos_id = self.tokenizer.eos_token_id
+        finished = bool(n_new > 0 and eos_id is not None and int(new_ids[-1]) == int(eos_id))
         return {
             "text": text,
             "n_prompt_tokens": int(enc["input_ids"].shape[1]),
-            "n_new_tokens": int(new_ids.shape[0]),
+            "n_new_tokens": n_new,
             "latency_s": latency,
+            # 作业 L59：达到长度上限被迫截断的回答单独标记（仍照常评分）
+            "truncated": bool(n_new >= max_new and not finished),
+            "finished_eos": finished,
         }
 
 
@@ -202,6 +213,51 @@ def _vote(answers: list[str | None], statuses: list[str]) -> tuple[str | None, d
     if valid:  # 冻结规则：无共识时取第一个可解析样本
         return valid[0], {"counts": counts, "tie": True, "unanimous": False}
     return None, {"counts": counts, "tie": True, "unanimous": False}
+
+
+def _git_bin() -> str:
+    import shutil
+
+    return os.environ.get("CEVAL_GIT") or shutil.which("git") or r"G:\tools\git\cmd\git.exe"
+
+
+def _git(*args: str) -> str:
+    """调用 git 读取提交信息（失败时返回空串，不阻塞实验）。"""
+    try:
+        out = subprocess.run(
+            [_git_bin(), "-C", str(ROOT), *args],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=15,
+        )
+        return out.stdout.strip()
+    except Exception:
+        return ""
+
+
+def _git_commit() -> str:
+    return _git("rev-parse", "HEAD") or "n/a"
+
+
+def _git_dirty() -> bool:
+    return bool(_git("status", "--porcelain"))
+
+
+def _model_sha256(engine: BaseEngine) -> str:
+    """权重文件 sha256（分块读，避免 1 GB 一次性进内存）。"""
+    mp = getattr(engine, "model_path", None)
+    if not mp:
+        return "n/a"
+    tgt = Path(mp) / "model.safetensors"
+    if not tgt.exists():
+        return "n/a"
+    h = hashlib.sha256()
+    with open(tgt, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
 
 
 def run(
@@ -230,6 +286,10 @@ def run(
 
     t_start = time.time()
     correct = 0
+    n_calls = 0
+    trunc_calls = 0
+    device = str(getattr(engine, "device", "cpu"))
+    dtype = str(getattr(engine, "dtype", "n/a"))
     with open(out_path, "a", encoding="utf-8") as f:
         for i, row in enumerate(rows, 1):
             messages = build_messages(cfg["prompt"], row, dev[row["subject"]][: cfg["fewshot"]])
@@ -240,6 +300,7 @@ def run(
                 "max_new_tokens": max_new_tokens,
             }
             raw_texts: list[str] = []
+            trunc_flags: list[bool] = []
             parsed: list[dict] = []
             r1_answer = r1_correct = None
 
@@ -247,6 +308,9 @@ def run(
                 r1 = engine.generate(
                     _with_gold(messages, row["answer"]), f"{exp}:{row['qid']}:r1", dict(sampling_base)
                 )
+                n_calls += 1
+                trunc_calls += 1 if r1.get("truncated") else 0
+                trunc_flags.append(bool(r1.get("truncated")))
                 r1_parsed = parse_answer(r1["text"])
                 r1_answer = r1_parsed.answer
                 r1_correct = bool(r1_parsed.status == "ok" and r1_parsed.answer == row["answer"])
@@ -255,6 +319,9 @@ def run(
                 final_gen = engine.generate(
                     _with_gold(msgs2, row["answer"]), f"{exp}:{row['qid']}:r2", dict(sampling_base)
                 )
+                n_calls += 1
+                trunc_calls += 1 if final_gen.get("truncated") else 0
+                trunc_flags.append(bool(final_gen.get("truncated")))
                 raw_texts.append(final_gen["text"])
                 parsed.append(parse_answer(final_gen["text"]).as_dict())
                 latency = r1["latency_s"] + final_gen["latency_s"]
@@ -271,6 +338,9 @@ def run(
                     gen = engine.generate(
                         _with_gold(messages, row["answer"]), f"{exp}:{row['qid']}:s{k}", sp
                     )
+                    n_calls += 1
+                    trunc_calls += 1 if gen.get("truncated") else 0
+                    trunc_flags.append(bool(gen.get("truncated")))
                     raw_texts.append(gen["text"])
                     pr = parse_answer(gen["text"])
                     parsed.append(pr.as_dict())
@@ -289,6 +359,7 @@ def run(
                 final_answer = parsed[0]["answer"]
                 final_status = parsed[0]["status"]
 
+            truncated_final = any(trunc_flags)
             is_correct = bool(final_status == "ok" and final_answer == row["answer"])
             correct += 1 if is_correct else 0
 
@@ -315,6 +386,11 @@ def run(
                 "latency_s": round(latency, 3),
                 "n_new_tokens": n_new,
                 "n_prompt_tokens": n_prompt,
+                "truncated": truncated_final,
+                "n_calls": len(raw_texts),
+                "max_new_tokens": max_new_tokens,
+                "device": device,
+                "dtype": dtype,
                 "mem_rss_mb": round(_rss_mb(), 1),
                 "ts": time.strftime("%Y-%m-%dT%H:%M:%S"),
             }
@@ -332,8 +408,40 @@ def run(
                     flush=True,
                 )
 
+    wall_s = time.time() - t_start
+    agg = aggregate(out_path)
+    agg.update(
+        {
+            "n_calls": n_calls,
+            "truncated_calls": trunc_calls,
+            "wall_s": round(wall_s, 1),
+            "commit": _git_commit(),
+            "git_dirty": _git_dirty(),
+            "model_sha256": _model_sha256(engine),
+            "config": {
+                "exp": exp,
+                "desc": cfg["desc"],
+                "prompt_version": PROMPT_VERSION,
+                "rounds": cfg["rounds"],
+                "samples": cfg["samples"],
+                "do_sample": cfg["do_sample"],
+                "temperature": cfg["temperature"],
+                "top_p": cfg["top_p"],
+                "fewshot": cfg["fewshot"],
+                "max_new_tokens": max_new_tokens,
+                "seed": seed,
+                "device": device,
+                "dtype": dtype,
+                "engine": engine.name,
+            },
+            "finished_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
+        }
+    )
+    summary_path = out_path.with_name(out_path.stem + ".summary.json")
+    summary_path.write_text(json.dumps(agg, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"[{exp}] 日志 → {out_path}")
-    return aggregate(out_path)
+    print(f"[{exp}] 汇总 → {summary_path}")
+    return agg
 
 
 def main() -> None:
