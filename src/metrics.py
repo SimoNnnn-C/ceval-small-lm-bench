@@ -5,7 +5,30 @@ import json
 import math
 from pathlib import Path
 
-from .parser import parse_answer
+from .parser import parse_answer, parse_answer_lenient
+
+
+def _lenient_final(r: dict) -> tuple[str | None, str]:
+    """宽松提取同一道题的最终答案（只用于敏感性分析，不作为主分数）。"""
+    raws = r.get("raw_texts") or []
+    if not raws:
+        return None, "none"
+    if r.get("exp") == "E03":  # 最终答案取第二轮
+        lr = parse_answer_lenient(raws[-1])
+        return lr.answer, lr.method
+    if len(raws) > 1:  # 多采样：对宽松答案做同样的冻结投票
+        answers = [parse_answer_lenient(t).answer for t in raws]
+        valid = [a for a in answers if a]
+        if not valid:
+            return None, "none"
+        counts: dict[str, int] = {}
+        for a in valid:
+            counts[a] = counts.get(a, 0) + 1
+        best = max(counts.values())
+        winners = [k for k, v in counts.items() if v == best]
+        return (winners[0] if len(winners) == 1 else valid[0]), "vote"
+    lr = parse_answer_lenient(raws[0])
+    return lr.answer, lr.method
 
 
 def wilson_ci(k: int, n: int, z: float = 1.96) -> tuple[float, float]:
@@ -63,6 +86,12 @@ def aggregate(path: str | Path) -> dict:
         "accuracy_ci95": [ci_lo, ci_hi],
         "accuracy_valid_only": (sum(1 for r in valid if r.get("correct")) / len(valid)) if valid else None,
         "invalid_rate": 1 - len(valid) / n,
+        # 作业 L58：答案格式有效率；L59：截断率单独报告（截断的回答仍照常计分）
+        "format_rate": len(valid) / n,
+        "truncated_rate": sum(1 for r in rows if r.get("truncated")) / n,
+        "total_s": sum(lat),
+        "avg_s": sum(lat) / n,
+        "n_calls": sum(int(r.get("n_calls") or 1) for r in rows),
         "status_counts": status_counts,
         "by_subject": by_subject,
         "latency_s": {
@@ -91,6 +120,20 @@ def aggregate(path: str | Path) -> dict:
             "tie_rate": ties / n,
             "unanimous_rate": sum(1 for r in rows if r.get("vote_unanimous")) / n,
         }
+    # 敏感性分析：宽松提取（不改变主分数，只回答“若允许裸字母/半截标签会怎样”）
+    lenient_pairs = [_lenient_final(r) for r in rows]
+    len_answers = [p[0] for p in lenient_pairs]
+    len_ok = sum(1 for a, r in zip(len_answers, rows) if a and a == r.get("gold"))
+    len_valid = sum(1 for a in len_answers if a)
+    methods: dict[str, int] = {}
+    for _, m in lenient_pairs:
+        methods[m] = methods.get(m, 0) + 1
+    out["lenient"] = {
+        "accuracy": len_ok / n,
+        "accuracy_ci95": list(wilson_ci(len_ok, n)),
+        "format_rate": len_valid / n,
+        "methods": methods,
+    }
     return out
 
 
@@ -103,7 +146,16 @@ def to_markdown(agg: dict) -> str:
         f"- 只看可解析样本 = {agg['accuracy_valid_only']:.1%}" if agg["accuracy_valid_only"] is not None else "",
         f"- invalid 率 = {agg['invalid_rate']:.1%}  "
         + "  ".join(f"{k}={v}" for k, v in sorted(agg["status_counts"].items())),
+        f"- 答案格式有效率 = {agg.get('format_rate', 1 - agg['invalid_rate']):.1%}",
+        f"- 截断率 = {agg.get('truncated_rate', 0.0):.1%}（达到 max_new_tokens={agg.get('config', {}).get('max_new_tokens', '?')} 上限，仍照常计分）",
+        f"- 总耗时 = {agg.get('total_s', 0.0) / 60:.1f} min，单题均值 = {agg.get('avg_s', agg['latency_s']['mean']):.2f}s，生成次数 = {agg.get('n_calls', agg['n'])}",
         f"- 单题时延 mean={agg['latency_s']['mean']:.2f}s p90={agg['latency_s']['p90']:.2f}s 新生成 {agg['new_tokens_mean']:.0f} tok",
+        (
+            f"- 宽松提取（**敏感性分析，非主分数**）= {agg['lenient']['accuracy']:.1%}，"
+            f"宽松格式有效率 = {agg['lenient']['format_rate']:.1%}；来源 {agg['lenient']['methods']}"
+        )
+        if "lenient" in agg
+        else "",
         "",
         "| 学科 | n | 准确率 | invalid |",
         "|---|---|---|---|",
