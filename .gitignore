@@ -1,4 +1,4 @@
-# ---- 依赖与模型（体积大，不入库；用 tools/install_env.py、tools/fetch_model.py 重建） ----
+# ---- 依赖与模型（体积大，不入库；由 tools/install_env.py、tools/fetch_model.py 重建）----
 pylib/
 models/
 .wheel_cache/
@@ -6,8 +6,7 @@ models/
 .venv_*/
 .installed.json
 
-# ---- 运行产物（每次实验可重跑生成） ----
-logs/
+# ---- 运行产物（可重跑生成）----
 *.part
 *_manifest.json
 
@@ -15,22 +14,26 @@ logs/
 __pycache__/
 *.pyc
 
-# ---- 沙箱 0o700 残留目录（本机删不掉的临时目录，仅为噪音） ----
+# ---- 沙箱 0o700 残留目录（本机删不掉的临时目录，仅噪音）----
 .tmp*/
 .tmp2*/
 fs_probe/
 rt_test_*/
 
-# ---- 原始 parquet（可由 fetch_data.py 一键重建） ----
+# ---- 原始 parquet（可用 fetch_data.py 一键重建）----
 data/raw/
 
-# ---- �ظ���ѹ�� MinGit ��������ɾ��/����⣩ ----
+# ---- 历史遗留副本 ----
 .tools/
 data_audit.json
 
-# ---- HF ���棨ɳ����Ҫ�ѻ�����ڹ������� ----
+# ---- HF 缓存（沙箱需要把缓存放在工作区）----
 .hf_cache/
 
-# 安装器缓存（体积大，不入库）
+# ---- 安装器缓存（体积大，不入库）----
 .cache_installers/
 
+# ---- 试跑与 Mock 自检产物（不交付）----
+results/trial/
+results/logs/*_mock*
+results/logs/selftest_*
