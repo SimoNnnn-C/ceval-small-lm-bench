@@ -1,0 +1,107 @@
+{
+  "log": "results\\trial\\E00_trial20.jsonl",
+  "exp": "E00",
+  "engine": "hf",
+  "model": "Qwen2.5-0.5B-Instruct",
+  "n": 20,
+  "correct": 1,
+  "accuracy": 0.05,
+  "accuracy_ci95": [
+    0.008881219432873136,
+    0.23613589351256675
+  ],
+  "accuracy_valid_only": 0.2,
+  "invalid_rate": 0.75,
+  "format_rate": 0.25,
+  "truncated_rate": 0.0,
+  "total_s": 6.283,
+  "avg_s": 0.31415000000000004,
+  "n_calls": 20,
+  "status_counts": {
+    "invalid_no_final": 14,
+    "ok": 5,
+    "invalid_not_last": 1
+  },
+  "by_subject": {
+    "college_chemistry": {
+      "n": 2,
+      "correct": 0,
+      "invalid": 2
+    },
+    "college_physics": {
+      "n": 2,
+      "correct": 0,
+      "invalid": 1
+    },
+    "high_school_biology": {
+      "n": 2,
+      "correct": 0,
+      "invalid": 2
+    },
+    "high_school_chemistry": {
+      "n": 2,
+      "correct": 0,
+      "invalid": 1
+    },
+    "high_school_chinese": {
+      "n": 2,
+      "correct": 0,
+      "invalid": 1
+    },
+    "high_school_geography": {
+      "n": 2,
+      "correct": 1,
+      "invalid": 1
+    },
+    "high_school_history": {
+      "n": 2,
+      "correct": 0,
+      "invalid": 2
+    },
+    "high_school_mathematics": {
+      "n": 2,
+      "correct": 0,
+      "invalid": 1
+    },
+    "high_school_physics": {
+      "n": 2,
+      "correct": 0,
+      "invalid": 2
+    },
+    "high_school_politics": {
+      "n": 2,
+      "correct": 0,
+      "invalid": 2
+    }
+  },
+  "latency_s": {
+    "mean": 0.31415000000000004,
+    "p50": 0.161,
+    "p90": 0.66,
+    "max": 0.778
+  },
+  "new_tokens_mean": 3.65,
+  "peak_rss_mb": 1960.0,
+  "truncated_calls": 0,
+  "wall_s": 6.5,
+  "commit": "8c8b37e430b969796f91a9fdacb605b81e73e594",
+  "git_dirty": true,
+  "model_sha256": "fdf756fa7fcbe7404d5c60e26bff1a0c8b8aa1f72ced49e7dd0210fe288fb7fe",
+  "config": {
+    "exp": "E00",
+    "desc": "基线：零示例 + 贪婪解码",
+    "prompt_version": "p2-20261130",
+    "rounds": 1,
+    "samples": 1,
+    "do_sample": false,
+    "temperature": 1.0,
+    "top_p": 1.0,
+    "fewshot": 0,
+    "max_new_tokens": 256,
+    "seed": 20261109,
+    "device": "cuda",
+    "dtype": "auto",
+    "engine": "hf"
+  },
+  "finished_at": "2026-11-30T17:49:06"
+}
