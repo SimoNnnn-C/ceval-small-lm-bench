@@ -49,6 +49,14 @@ ANALYSIS = (
     "然后按格式给出最终答案。\n" + FORMAT_RULE
 )
 
+# A 方案的正式版本：0.5B 不读“分析提示”，真正的瓶颈是格式遵循，
+# 所以 E01 改为“格式强化提示”（正反例），ANALYSIS 保留但不再用于正式实验。
+FORMAT_HARDEN = (
+    "请直接给出最终答案：不要写解题过程、不要复述题干、不要输出多余解释。\n"
+    + FORMAT_RULE
+    + "\n正确示例：<final>C</final>\n错误示例（不要这样输出）：C、答案选C、<C>"
+)
+
 SELF_CHECK = (
     "请做一次中性质检，不要预设你上一轮的答案是正确的：\n"
     "1) 重新独立读题，核对你选的那一项是否真的匹配题干和选项；\n"
@@ -93,7 +101,7 @@ def build_messages(
         else:
             user = q + "\n\n" + DIRECT
     elif exp == "E01":
-        user = q + "\n\n" + ANALYSIS
+        user = q + "\n\n" + FORMAT_HARDEN
     else:  # E00 / E03 第一轮 / E04 / E05
         user = q + "\n\n" + DIRECT
 

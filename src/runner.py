@@ -35,7 +35,7 @@ SEED = 20261109
 EXP_CONFIGS: dict[str, dict] = {
     "E00": {"desc": "基线：零示例 + 贪婪解码", "prompt": "E00", "rounds": 1, "samples": 1,
             "do_sample": False, "temperature": 1.0, "top_p": 1.0, "fewshot": 0},
-    "E01": {"desc": "分析提示：先简述依据再作答", "prompt": "E01", "rounds": 1, "samples": 1,
+    "E01": {"desc": "格式强化提示（正反例，替代原“分析提示”）", "prompt": "E01", "rounds": 1, "samples": 1,
             "do_sample": False, "temperature": 1.0, "top_p": 1.0, "fewshot": 0},
     "E02": {"desc": "两示例（同学科 dev）", "prompt": "E02", "rounds": 1, "samples": 1,
             "do_sample": False, "temperature": 1.0, "top_p": 1.0, "fewshot": 2},
@@ -260,6 +260,18 @@ def _model_sha256(engine: BaseEngine) -> str:
     return h.hexdigest()
 
 
+def _stratified(rows: list[dict], limit: int) -> list[dict]:
+    """分层抽样：每科取 ceil(limit/科数) 题，保证 10 个学科都覆盖（子集按学科排序，直接截断只会拿到前几个学科）。"""
+    by_subj: dict[str, list[dict]] = {}
+    for r in rows:
+        by_subj.setdefault(r["subject"], []).append(r)
+    per = max(1, -(-limit // max(1, len(by_subj))))
+    out: list[dict] = []
+    for subj in sorted(by_subj):
+        out.extend(by_subj[subj][:per])
+    return out[:limit]
+
+
 def run(
     exp: str,
     engine: BaseEngine,
@@ -268,6 +280,7 @@ def run(
     resume: bool = True,
     max_new_tokens: int = MAX_NEW_TOKENS,
     seed: int = SEED,
+    stratified: bool = False,
 ) -> dict:
     cfg = EXP_CONFIGS[exp]
     subset, meta = ensure_subset()
@@ -282,7 +295,7 @@ def run(
 
     rows = [r for r in subset if r["qid"] not in done]
     if limit:
-        rows = rows[:limit]
+        rows = _stratified(rows, limit) if stratified else rows[:limit]
 
     t_start = time.time()
     correct = 0
@@ -453,6 +466,7 @@ def main() -> None:
     ap.add_argument("--device", default="auto")
     ap.add_argument("--threads", type=int, default=0)
     ap.add_argument("--limit", type=int, default=None)
+    ap.add_argument("--stratified", action="store_true", help="与 --limit 配合：每科平均抽题（默认按学科顺序截断）")
     ap.add_argument("--no-resume", action="store_true")
     ap.add_argument("--max-new-tokens", type=int, default=MAX_NEW_TOKENS)
     ap.add_argument("--out", default=None)
@@ -473,6 +487,7 @@ def main() -> None:
         limit=args.limit,
         resume=not args.no_resume,
         max_new_tokens=args.max_new_tokens,
+        stratified=args.stratified,
     )
     print()
     print(to_markdown(agg))

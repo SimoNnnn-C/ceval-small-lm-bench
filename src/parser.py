@@ -13,6 +13,8 @@ from dataclasses import dataclass
 
 FINAL_RE = re.compile(r"<final>\s*([A-Za-z])\s*</final>", re.IGNORECASE)
 TAG_RE = re.compile(r"<final>", re.IGNORECASE)
+ANGLE_RE = re.compile(r"<\s*([A-D])\s*>")
+BARE_RE = re.compile(r"^[\s（(【\[]*([A-D])[\s）)】\]。．.,，]*$")
 
 
 @dataclass
@@ -64,6 +66,41 @@ def parse_answer(text: str | None) -> ParseResult:
 
 def is_valid(result: ParseResult) -> bool:
     return result.status == "ok" and result.answer is not None
+
+
+@dataclass
+class LenientResult:
+    """宽松提取（仅作敏感性分析，不是主分数）：
+
+    strict → 严格协议命中；angle → `<B>` 这种半截标签；bare → 整段只有一个字母；
+    last_letter → 最后一行独立出现唯一一个选项字母；none → 仍无法确定。
+    """
+
+    answer: str | None
+    method: str
+
+    def as_dict(self) -> dict:
+        return {"answer": self.answer, "method": self.method}
+
+
+def parse_answer_lenient(text: str | None) -> LenientResult:
+    strict = parse_answer(text)
+    if strict.status == "ok":
+        return LenientResult(strict.answer, "strict")
+    s = (text or "").strip()
+    if not s:
+        return LenientResult(None, "none")
+    m = ANGLE_RE.findall(s)
+    if m and len(set(m)) == 1:
+        return LenientResult(m[-1], "angle")
+    if BARE_RE.fullmatch(s):
+        return LenientResult(BARE_RE.fullmatch(s).group(1), "bare")
+    lines = [ln.strip() for ln in s.splitlines() if ln.strip()]
+    if lines:
+        letters = re.findall(r"(?<![A-Za-z])[A-D](?![A-Za-z])", lines[-1])
+        if len(set(letters)) == 1:
+            return LenientResult(letters[-1], "last_letter")
+    return LenientResult(None, "none")
 
 
 if __name__ == "__main__":  # 极简自检
