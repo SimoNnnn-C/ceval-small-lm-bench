@@ -30,7 +30,7 @@ SUBJECT_ZH = {
     "college_chemistry": "大学化学",
 }
 
-PROMPT_VERSION = "p1-20261130"
+PROMPT_VERSION = "p2-20261130"
 
 FORMAT_RULE = (
     "【答题格式】\n"
@@ -41,10 +41,20 @@ FORMAT_RULE = (
 
 BASE_SYSTEM = "你是一位严谨的考试答题助手。请阅读题目，按格式给出最终答案。"
 
-DIRECT = "请直接作答。" + "\n" + FORMAT_RULE
+DIRECT = (
+    "请直接给出最终答案：不要写解题过程、不要复述题干、不要输出多余解释。" + "\n" + FORMAT_RULE
+)
 ANALYSIS = (
     "请先简要写下你的判断依据或推理（最多 5 行，不要展开长篇计算），"
     "然后按格式给出最终答案。\n" + FORMAT_RULE
+)
+
+# A 方案的正式版本：0.5B 不读“分析提示”，真正的瓶颈是格式遵循，
+# 所以 E01 改为“格式强化提示”（正反例），ANALYSIS 保留但不再用于正式实验。
+FORMAT_HARDEN = (
+    "请直接给出最终答案：不要写解题过程、不要复述题干、不要输出多余解释。\n"
+    + FORMAT_RULE
+    + "\n正确示例：<final>C</final>\n错误示例（不要这样输出）：C、答案选C、<C>"
 )
 
 SELF_CHECK = (
@@ -91,7 +101,7 @@ def build_messages(
         else:
             user = q + "\n\n" + DIRECT
     elif exp == "E01":
-        user = q + "\n\n" + ANALYSIS
+        user = q + "\n\n" + FORMAT_HARDEN
     else:  # E00 / E03 第一轮 / E04 / E05
         user = q + "\n\n" + DIRECT
 
