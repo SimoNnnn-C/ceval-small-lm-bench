@@ -414,3 +414,17 @@ python -m src.report.make_tables --runs E00_r01,E01_r01,E02_r01,E03_r01,E04_r01,
 
 计划要求"两层日志"（`calls.jsonl` 逐次调用 + `questions.jsonl` 逐题结果）。当前实现把两者合并进一行（`raw_texts`/`parsed` 是数组），**可追溯性满足，但逐次调用的 seed/耗时未单列**。若老师严格要求逐次调用记录，E03 需补 `calls` 数组字段（改动小，重跑即可）。
 
+
+
+## 附录 E：环境安装实况（2026-11-30 16:00）
+
+- **Git（作业硬要求）**：完整版 Git for Windows **PortableGit 2.56.1** 装在 `G:\tools\git`
+  （git 2.56.1 / bash 5.3.15 / perl 5.42.3 / curl 8.23.0 / git-lfs 3.8.1），`G:\tools\git\cmd`
+  已写入用户 PATH（新开终端生效）。安装脚本 `tools/install_portable_git.py`
+  （7zr 解压到 C 盘暂存 → robocopy /MOVE 到 G 盘；本机 7zr 无法直接写 G:）。
+- **仓库**：`ceval/.git`，每项改进一次 commit，提交链见 `git log --oneline`（数据/子集/解析器/提示词/运行器/指标/工具/文档）。
+- **模型**：Qwen2.5-0.5B-Instruct 已迁到 `G:\ceval-models\Qwen2.5-0.5B-Instruct`；
+  DSH 文件策略已是 danger-full-access，G 盘可写，下载/续传直接落 G 盘（`tools/fetch_model_fast.py` 多线程分块）。
+- **依赖**：`ceval/pylib`（16 个 wheel 解压，transformers 4.46.3 / tokenizers 0.20.3 / safetensors…）。
+- **对应 D.2 进度**：第 1 项（装依赖 + 下模型）已完成；第 5 项（Git）已完成；
+  第 2–4 项（试跑校准 t、E00/E03 全量、错误案例）等本机重启（独显+内存）后执行。

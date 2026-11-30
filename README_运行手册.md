@@ -61,15 +61,17 @@ python -m tools.selftest_pipeline
 
 ③ 全绿（“全部通过 ✅”）说明 数据→子集→提示→生成→解析→日志→指标 整条链路没问题，可以真跑。
 
-### 2.1 模型放在 G 盘（已迁移）
+### 2.1 模型放在 G 盘（已迁移，已校验）
 
-模型已下到 **`G:\ceval-models\Qwen2.5-0.5B-Instruct`**（约 1.0 GB）。DSH 文件策略现为 `danger-full-access`，G 盘可读可写，下载/续传直接落 G 盘：
+模型已下到 **`G:\ceval-models\Qwen2.5-0.5B-Instruct`**（988 097 824 B ≈ 942 MiB）。DSH 文件策略现为 `danger-full-access`，G 盘可读可写，下载/续传直接落 G 盘：
 
 ```powershell
-python -m tools.fetch_model --mirror modelscope --dest G:\ceval-models\Qwen2.5-0.5B-Instruct
+python -m tools.fetch_model_fast --workers 12 --src modelscope --dest G:\ceval-models\Qwen2.5-0.5B-Instruct
 ```
 
-- 断点续传：`model.safetensors.part` 存在则从断点续（`--mirror` 可换 `hf`/`hf-mirror`/`modelscope`，实测 modelscope 最快约 0.49 MB/s）。
+- `fetch_model_fast.py` 用多线程 Range 分块（12 线程实测 ~1.5 MB/s，单连接只有 0.05–0.5 MB/s），下完**自动比对官方 sha256**：`model.safetensors` = `fdf756fa7fcbe7404d5c60e26bff1a0c8b8aa1f72ced49e7dd0210fe288fb7fe`（来自 HF API tree 接口），不符会报错并拒绝改名。
+- 2026-11-30 实测：第一次续传因 `.part` 前缀与后续块拼接处损坏、sha256 不符 → 删 `.part` 从头下 988 MB（约 10 min）后校验通过；文件共 7 个（config/generation_config/tokenizer.json/tokenizer_config/vocab/merges/model.safetensors）。
+- 内容自检：safetensors 头 290 个张量、dtype=BF16、首张量 `model.embed_tokens.weight`；`config.json` model_type=qwen2、hidden_size=896；tokenizer vocab 151643 → 加载无问题。
 - 跑实验时用 `--model` 指过去：
 
 ```powershell
