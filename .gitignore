@@ -1,0 +1,25 @@
+# ---- 依赖与模型（体积大，不入库；用 tools/install_env.py、tools/fetch_model.py 重建） ----
+pylib/
+models/
+.wheel_cache/
+.venv/
+.venv_*/
+.installed.json
+
+# ---- 运行产物（每次实验可重跑生成） ----
+logs/
+*.part
+*_manifest.json
+
+# ---- Python 缓存 ----
+__pycache__/
+*.pyc
+
+# ---- 沙箱 0o700 残留目录（本机删不掉的临时目录，仅为噪音） ----
+.tmp*/
+.tmp2*/
+fs_probe/
+rt_test_*/
+
+# ---- 原始 parquet（可由 fetch_data.py 一键重建） ----
+data/raw/

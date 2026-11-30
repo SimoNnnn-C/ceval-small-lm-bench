@@ -1,0 +1,172 @@
+{
+  "high_school_mathematics": {
+    "dev": {
+      "n": 5,
+      "answered": 5,
+      "bytes": 12304
+    },
+    "val": {
+      "n": 18,
+      "answered": 18,
+      "bytes": 9968
+    },
+    "test": {
+      "n": 166,
+      "answered": 166,
+      "bytes": 31435
+    }
+  },
+  "high_school_physics": {
+    "dev": {
+      "n": 5,
+      "answered": 5,
+      "bytes": 7672
+    },
+    "val": {
+      "n": 19,
+      "answered": 19,
+      "bytes": 10576
+    },
+    "test": {
+      "n": 175,
+      "answered": 175,
+      "bytes": 48480
+    }
+  },
+  "high_school_chemistry": {
+    "dev": {
+      "n": 5,
+      "answered": 5,
+      "bytes": 7292
+    },
+    "val": {
+      "n": 19,
+      "answered": 19,
+      "bytes": 9916
+    },
+    "test": {
+      "n": 172,
+      "answered": 172,
+      "bytes": 39006
+    }
+  },
+  "high_school_biology": {
+    "dev": {
+      "n": 5,
+      "answered": 5,
+      "bytes": 7446
+    },
+    "val": {
+      "n": 19,
+      "answered": 19,
+      "bytes": 10031
+    },
+    "test": {
+      "n": 175,
+      "answered": 175,
+      "bytes": 43851
+    }
+  },
+  "high_school_chinese": {
+    "dev": {
+      "n": 5,
+      "answered": 5,
+      "bytes": 14698
+    },
+    "val": {
+      "n": 19,
+      "answered": 19,
+      "bytes": 15628
+    },
+    "test": {
+      "n": 178,
+      "answered": 178,
+      "bytes": 90743
+    }
+  },
+  "high_school_history": {
+    "dev": {
+      "n": 5,
+      "answered": 5,
+      "bytes": 8766
+    },
+    "val": {
+      "n": 20,
+      "answered": 20,
+      "bytes": 11031
+    },
+    "test": {
+      "n": 182,
+      "answered": 182,
+      "bytes": 48941
+    }
+  },
+  "high_school_geography": {
+    "dev": {
+      "n": 5,
+      "answered": 5,
+      "bytes": 7906
+    },
+    "val": {
+      "n": 19,
+      "answered": 19,
+      "bytes": 7921
+    },
+    "test": {
+      "n": 178,
+      "answered": 178,
+      "bytes": 34890
+    }
+  },
+  "high_school_politics": {
+    "dev": {
+      "n": 5,
+      "answered": 5,
+      "bytes": 12971
+    },
+    "val": {
+      "n": 19,
+      "answered": 19,
+      "bytes": 12920
+    },
+    "test": {
+      "n": 176,
+      "answered": 176,
+      "bytes": 63929
+    }
+  },
+  "college_physics": {
+    "dev": {
+      "n": 5,
+      "answered": 5,
+      "bytes": 9775
+    },
+    "val": {
+      "n": 19,
+      "answered": 19,
+      "bytes": 9912
+    },
+    "test": {
+      "n": 176,
+      "answered": 176,
+      "bytes": 43439
+    }
+  },
+  "college_chemistry": {
+    "dev": {
+      "n": 5,
+      "answered": 5,
+      "bytes": 9283
+    },
+    "val": {
+      "n": 24,
+      "answered": 24,
+      "bytes": 7916
+    },
+    "test": {
+      "n": 224,
+      "answered": 224,
+      "bytes": 36901
+    }
+  }
+}

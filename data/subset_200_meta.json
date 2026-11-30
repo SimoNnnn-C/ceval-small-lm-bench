@@ -1,0 +1,87 @@
+{
+  "version": "subset200-v1",
+  "rule": "10 学科 × 20 题；每科按 id 升序取 val 全部，不足 20 从 test 按 id 升序补足",
+  "seed_note": "确定性构建，不依赖随机数；记录 seed=20261109 仅为复现说明",
+  "n_total": 200,
+  "n_subjects": 10,
+  "per_subject": {
+    "high_school_mathematics": {
+      "n": 20,
+      "from_val": 18,
+      "from_test": 2,
+      "test_ids": [
+        "high_school_mathematics-test-000",
+        "high_school_mathematics-test-001"
+      ]
+    },
+    "high_school_physics": {
+      "n": 20,
+      "from_val": 19,
+      "from_test": 1,
+      "test_ids": [
+        "high_school_physics-test-000"
+      ]
+    },
+    "high_school_chemistry": {
+      "n": 20,
+      "from_val": 19,
+      "from_test": 1,
+      "test_ids": [
+        "high_school_chemistry-test-000"
+      ]
+    },
+    "high_school_biology": {
+      "n": 20,
+      "from_val": 19,
+      "from_test": 1,
+      "test_ids": [
+        "high_school_biology-test-000"
+      ]
+    },
+    "high_school_chinese": {
+      "n": 20,
+      "from_val": 19,
+      "from_test": 1,
+      "test_ids": [
+        "high_school_chinese-test-000"
+      ]
+    },
+    "high_school_history": {
+      "n": 20,
+      "from_val": 20,
+      "from_test": 0,
+      "test_ids": []
+    },
+    "high_school_geography": {
+      "n": 20,
+      "from_val": 19,
+      "from_test": 1,
+      "test_ids": [
+        "high_school_geography-test-000"
+      ]
+    },
+    "high_school_politics": {
+      "n": 20,
+      "from_val": 19,
+      "from_test": 1,
+      "test_ids": [
+        "high_school_politics-test-000"
+      ]
+    },
+    "college_physics": {
+      "n": 20,
+      "from_val": 19,
+      "from_test": 1,
+      "test_ids": [
+        "college_physics-test-000"
+      ]
+    },
+    "college_chemistry": {
+      "n": 20,
+      "from_val": 20,
+      "from_test": 0,
+      "test_ids": []
+    }
+  },
+  "sha256": "1b581021b9af688e9cc8e718b6d3e9642c5f034fe721f9c43edeb393db4d41a5"
+}
