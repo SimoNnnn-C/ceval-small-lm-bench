@@ -1,0 +1,359 @@
+"""实验运行器：E00–E06 + 逐题日志（可续跑）。
+
+用法（Mock 自检，不需要模型）::
+
+    python -m src.runner --exp E00 --engine mock --limit 20
+
+真跑（HF 引擎，需 ceval/pylib 里装好 transformers）::
+
+    python -m src.runner --exp E00 --engine hf --model models/Qwen2.5-0.5B-Instruct
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import sys
+import time
+from pathlib import Path
+
+from .metrics import aggregate, to_markdown
+from .parser import parse_answer
+from .prompts import build_messages
+from .subset import ensure_subset, load_dev, load_jsonl
+
+ROOT = Path(__file__).resolve().parents[1]
+LOG_DIR = ROOT / "results" / "logs"
+DEFAULT_SUBSET = ROOT / "data" / "subset_200.jsonl"
+
+MAX_NEW_TOKENS = 128
+SEED = 20261109
+
+# 每个实验的配方（冻结，改动需升级版本并重跑）
+EXP_CONFIGS: dict[str, dict] = {
+    "E00": {"desc": "基线：零示例 + 贪婪解码", "prompt": "E00", "rounds": 1, "samples": 1,
+            "do_sample": False, "temperature": 1.0, "top_p": 1.0, "fewshot": 0},
+    "E01": {"desc": "分析提示：先简述依据再作答", "prompt": "E01", "rounds": 1, "samples": 1,
+            "do_sample": False, "temperature": 1.0, "top_p": 1.0, "fewshot": 0},
+    "E02": {"desc": "两示例（同学科 dev）", "prompt": "E02", "rounds": 1, "samples": 1,
+            "do_sample": False, "temperature": 1.0, "top_p": 1.0, "fewshot": 2},
+    "E03": {"desc": "中性自检取第二轮", "prompt": "E03", "rounds": 2, "samples": 1,
+            "do_sample": False, "temperature": 1.0, "top_p": 1.0, "fewshot": 0},
+    "E04": {"desc": "三采样 + 冻结投票", "prompt": "E00", "rounds": 1, "samples": 3,
+            "do_sample": True, "temperature": 0.7, "top_p": 0.9, "fewshot": 0},
+    "E05": {"desc": "单采样（归因：只看采样随机性）", "prompt": "E00", "rounds": 1, "samples": 1,
+            "do_sample": True, "temperature": 0.7, "top_p": 0.9, "fewshot": 0},
+    "E06": {"desc": "单示例（k=1 参数分析；k=0 即 E00）", "prompt": "E06", "rounds": 1, "samples": 1,
+            "do_sample": False, "temperature": 1.0, "top_p": 1.0, "fewshot": 1},
+}
+
+
+def _rss_mb() -> float:
+    try:
+        import psutil
+
+        return psutil.Process().memory_info().rss / 1e6
+    except Exception:
+        return 0.0
+
+
+def _with_gold(messages: list[dict], gold: str) -> list[dict]:
+    """给引擎一份带 gold 的副本（MockEngine 用；HF chat template 会忽略多余键）。"""
+    out = [dict(m) for m in messages]
+    out[0]["_gold"] = gold
+    return out
+
+
+class BaseEngine:
+    name = "base"
+    model = "none"
+
+    def generate(self, messages: list[dict], tag: str, sampling: dict) -> dict:
+        raise NotImplementedError
+
+
+class MockEngine(BaseEngine):
+    """确定性假引擎：用于在无模型时验证"数据→提示→生成→解析→日志→指标"全链路。
+
+    分布（按 tag 的 sha256 决定，跨平台稳定）：约 68% 正确、12% 错字母、8% 无标签、
+    5% 多标签、4% 标签不在最后一行、3% 非法字母。
+    """
+
+    name = "mock"
+    model = "mock-0.5b"
+
+    def generate(self, messages: list[dict], tag: str, sampling: dict) -> dict:
+        h = hashlib.sha256(tag.encode("utf-8")).hexdigest()
+        bucket = int(h[:8], 16) % 100
+        gold = messages[0].get("_gold", "A")  # 由 runner 注入
+        letters = ["A", "B", "C", "D"]
+        if bucket < 68:
+            ans = gold
+            text = f"根据题干与选项，应选 {ans}。\n<final>{ans}</final>"
+        elif bucket < 80:
+            ans = letters[(letters.index(gold) + 1) % 4]
+            text = f"判断为 {ans}。\n<final>{ans}</final>"
+        elif bucket < 88:
+            text = "这题需要更多信息，我无法确定答案。"
+        elif bucket < 93:
+            text = "<final>A</final>\n<final>B</final>"
+        elif bucket < 97:
+            text = "<final>C</final>\n（以上为最终答案）"
+        else:
+            text = "<final>E</final>"
+        return {
+            "text": text,
+            "n_prompt_tokens": sum(len(m["content"]) for m in messages) // 2,
+            "n_new_tokens": len(text) // 2,
+            "latency_s": 0.01 + (int(h[8:12], 16) % 50) / 1000,
+        }
+
+
+class HFEngine(BaseEngine):
+    name = "hf"
+
+    def __init__(self, model_path: str, dtype: str = "auto", device: str = "auto", threads: int = 0):
+        # 本机依赖装在 ceval/pylib（pip 不可用，见 tools/install_env.py）
+        pylib = str(ROOT / "pylib")
+        if (ROOT / "pylib").exists() and pylib not in sys.path:
+            sys.path.insert(0, pylib)
+
+        import torch
+        from transformers import AutoModelForCausalLM, AutoTokenizer
+
+        self.torch = torch
+        self.model_path = model_path
+        self.model = os.path.basename(os.path.normpath(model_path))
+        if device == "auto":
+            device = "cuda" if torch.cuda.is_available() else "cpu"
+        self.device = device
+        if dtype == "auto":
+            dtype = "float16" if device == "cuda" else "float32"
+        torch_dtype = getattr(torch, dtype)
+        if threads:
+            torch.set_num_threads(threads)
+        t0 = time.time()
+        self.tokenizer = AutoTokenizer.from_pretrained(model_path)
+        self.lm = AutoModelForCausalLM.from_pretrained(model_path, torch_dtype=torch_dtype)
+        self.lm.to(device)
+        self.lm.eval()
+        self.load_s = time.time() - t0
+
+    def generate(self, messages: list[dict], tag: str, sampling: dict) -> dict:
+        torch = self.torch
+        prompt = self.tokenizer.apply_chat_template(
+            messages, add_generation_prompt=True, tokenize=False
+        )
+        enc = self.tokenizer(prompt, return_tensors="pt").to(self.device)
+        gen_kwargs = dict(
+            max_new_tokens=sampling.get("max_new_tokens", MAX_NEW_TOKENS),
+            do_sample=bool(sampling.get("do_sample")),
+            pad_token_id=self.tokenizer.pad_token_id or self.tokenizer.eos_token_id,
+        )
+        if gen_kwargs["do_sample"]:
+            gen_kwargs.update(
+                temperature=float(sampling.get("temperature", 0.7)),
+                top_p=float(sampling.get("top_p", 0.9)),
+            )
+        seed = sampling.get("seed")
+        if seed is not None:
+            torch.manual_seed(int(seed))
+        t0 = time.time()
+        with torch.inference_mode():
+            out = self.lm.generate(**enc, **gen_kwargs)
+        latency = time.time() - t0
+        new_ids = out[0][enc["input_ids"].shape[1]:]
+        text = self.tokenizer.decode(new_ids, skip_special_tokens=True)
+        return {
+            "text": text,
+            "n_prompt_tokens": int(enc["input_ids"].shape[1]),
+            "n_new_tokens": int(new_ids.shape[0]),
+            "latency_s": latency,
+        }
+
+
+def _vote(answers: list[str | None], statuses: list[str]) -> tuple[str | None, dict]:
+    counts: dict[str, int] = {}
+    for a in answers:
+        if a:
+            counts[a] = counts.get(a, 0) + 1
+    valid = [a for a in answers if a]
+    if counts:
+        best = max(counts.values())
+        winners = [k for k, v in counts.items() if v == best]
+        if len(winners) == 1 and best >= 2:
+            return winners[0], {"counts": counts, "tie": False, "unanimous": best == len(answers)}
+        if len(winners) == 1 and best == 1 and len(valid) == 1:
+            return winners[0], {"counts": counts, "tie": False, "unanimous": False}
+    if valid:  # 冻结规则：无共识时取第一个可解析样本
+        return valid[0], {"counts": counts, "tie": True, "unanimous": False}
+    return None, {"counts": counts, "tie": True, "unanimous": False}
+
+
+def run(
+    exp: str,
+    engine: BaseEngine,
+    out_path: Path,
+    limit: int | None = None,
+    resume: bool = True,
+    max_new_tokens: int = MAX_NEW_TOKENS,
+    seed: int = SEED,
+) -> dict:
+    cfg = EXP_CONFIGS[exp]
+    subset, meta = ensure_subset()
+    dev = load_dev()
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+
+    done: set[str] = set()
+    if resume and out_path.exists():
+        done = {r["qid"] for r in load_jsonl(out_path)}
+        if done:
+            print(f"[resume] 已完成 {len(done)} 题，跳过")
+
+    rows = [r for r in subset if r["qid"] not in done]
+    if limit:
+        rows = rows[:limit]
+
+    t_start = time.time()
+    correct = 0
+    with open(out_path, "a", encoding="utf-8") as f:
+        for i, row in enumerate(rows, 1):
+            messages = build_messages(cfg["prompt"], row, dev[row["subject"]][: cfg["fewshot"]])
+            sampling_base = {
+                "do_sample": cfg["do_sample"],
+                "temperature": cfg["temperature"],
+                "top_p": cfg["top_p"],
+                "max_new_tokens": max_new_tokens,
+            }
+            raw_texts: list[str] = []
+            parsed: list[dict] = []
+            r1_answer = r1_correct = None
+
+            if cfg["rounds"] == 2:  # E03：第二轮才是最终答案
+                r1 = engine.generate(
+                    _with_gold(messages, row["answer"]), f"{exp}:{row['qid']}:r1", dict(sampling_base)
+                )
+                r1_parsed = parse_answer(r1["text"])
+                r1_answer = r1_parsed.answer
+                r1_correct = bool(r1_parsed.status == "ok" and r1_parsed.answer == row["answer"])
+                raw_texts.append(r1["text"])
+                msgs2 = build_messages("E03", row, prior_text=r1["text"])
+                final_gen = engine.generate(
+                    _with_gold(msgs2, row["answer"]), f"{exp}:{row['qid']}:r2", dict(sampling_base)
+                )
+                raw_texts.append(final_gen["text"])
+                parsed.append(parse_answer(final_gen["text"]).as_dict())
+                latency = r1["latency_s"] + final_gen["latency_s"]
+                n_new = r1["n_new_tokens"] + final_gen["n_new_tokens"]
+                n_prompt = final_gen["n_prompt_tokens"]
+            else:
+                answers: list[str | None] = []
+                statuses: list[str] = []
+                metrics = []
+                for k in range(cfg["samples"]):
+                    sp = dict(sampling_base)
+                    if sp["do_sample"]:
+                        sp["seed"] = seed + row["index"] * 100 + k
+                    gen = engine.generate(
+                        _with_gold(messages, row["answer"]), f"{exp}:{row['qid']}:s{k}", sp
+                    )
+                    raw_texts.append(gen["text"])
+                    pr = parse_answer(gen["text"])
+                    parsed.append(pr.as_dict())
+                    answers.append(pr.answer)
+                    statuses.append(pr.status)
+                    metrics.append(gen)
+                latency = sum(m["latency_s"] for m in metrics)
+                n_new = sum(m["n_new_tokens"] for m in metrics)
+                n_prompt = metrics[0]["n_prompt_tokens"]
+
+            vote_info = None
+            if cfg["samples"] > 1:
+                final_answer, vote_info = _vote(answers, statuses)
+                final_status = "ok" if final_answer else (statuses[0] if statuses else "invalid_empty")
+            else:
+                final_answer = parsed[0]["answer"]
+                final_status = parsed[0]["status"]
+
+            is_correct = bool(final_status == "ok" and final_answer == row["answer"])
+            correct += 1 if is_correct else 0
+
+            rec = {
+                "qid": row["qid"],
+                "index": row["index"],
+                "subject": row["subject"],
+                "exp": exp,
+                "engine": engine.name,
+                "model": engine.model,
+                "gold": row["answer"],
+                "source_split": row["source_split"],
+                "messages": messages,
+                "raw_texts": raw_texts,
+                "parsed": parsed,
+                "status": final_status,
+                "answer": final_answer,
+                "correct": is_correct,
+                "r1_answer": r1_answer,
+                "r1_correct": r1_correct,
+                "vote": vote_info,
+                "vote_tie": bool(vote_info and vote_info["tie"]),
+                "vote_unanimous": bool(vote_info and vote_info["unanimous"]),
+                "latency_s": round(latency, 3),
+                "n_new_tokens": n_new,
+                "n_prompt_tokens": n_prompt,
+                "mem_rss_mb": round(_rss_mb(), 1),
+                "ts": time.strftime("%Y-%m-%dT%H:%M:%S"),
+            }
+            f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+            f.flush()
+
+            if i % 10 == 0 or i == len(rows):
+                acc = correct / i
+                elapsed = time.time() - t_start
+                eta = elapsed / i * (len(rows) - i)
+                print(
+                    f"[{exp}] {i}/{len(rows)} acc={acc:.1%} "
+                    f"avg={elapsed / i:.2f}s/题 eta={eta / 60:.1f}min "
+                    f"rss={rec['mem_rss_mb']:.0f}MB",
+                    flush=True,
+                )
+
+    print(f"[{exp}] 日志 → {out_path}")
+    return aggregate(out_path)
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--exp", required=True, choices=list(EXP_CONFIGS))
+    ap.add_argument("--engine", default="mock", choices=["mock", "hf"])
+    ap.add_argument("--model", default=str(ROOT / "models" / "Qwen2.5-0.5B-Instruct"))
+    ap.add_argument("--dtype", default="auto")
+    ap.add_argument("--device", default="auto")
+    ap.add_argument("--threads", type=int, default=0)
+    ap.add_argument("--limit", type=int, default=None)
+    ap.add_argument("--no-resume", action="store_true")
+    ap.add_argument("--max-new-tokens", type=int, default=MAX_NEW_TOKENS)
+    ap.add_argument("--out", default=None)
+    args = ap.parse_args()
+
+    out = Path(args.out) if args.out else LOG_DIR / f"{args.exp}_{args.engine}.jsonl"
+    if args.engine == "mock":
+        engine: BaseEngine = MockEngine()
+    else:
+        engine = HFEngine(args.model, dtype=args.dtype, device=args.device, threads=args.threads)
+
+    agg = run(
+        args.exp,
+        engine,
+        out,
+        limit=args.limit,
+        resume=not args.no_resume,
+        max_new_tokens=args.max_new_tokens,
+    )
+    print()
+    print(to_markdown(agg))
+
+
+if __name__ == "__main__":
+    sys.exit(main())
